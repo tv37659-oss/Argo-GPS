@@ -24,6 +24,15 @@ Android app for GPS fare tracking, trip history, tariff settings, and live Share
 
 The app uses the configured Realtime Database URL. Location updates are sent every five seconds while the foreground service is active; the latest share record includes coordinates, GPS accuracy, fare distance, trip duration, and update time. API keys are not checked into source control.
 
+## Build and download an APK with GitHub Actions
+
+1. In the repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+2. Name the secret `FIREBASE_WEB_API_KEY` and set its value to the Firebase project's Web API Key.
+3. Open **Actions → Build Android APK → Run workflow**.
+4. When the workflow succeeds, download the `Argo-GPS-debug` artifact from its run page, extract the ZIP, and install `app-debug.apk` on the Android device. Allow installation from that browser or file manager if Android prompts you.
+
+The build workflow does not run until manually triggered, so it will not start without the API-key secret.
+
 ## Location behavior
 
 Tracking continues with the screen off and while the app is backgrounded, as long as the Android foreground-service notification remains active and the user has not force-stopped the app. Android can still stop services under extreme battery or vendor restrictions. Excluded inaccurate fixes and implausible GPS jumps do not add to the fare distance.
