@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "shares": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() == auth.uid)",
+        ".validate": "newData.hasChildren(['ownerUid', 'lat', 'lng', 'updatedAt'])"
+      }
+    }
+  }
+}
