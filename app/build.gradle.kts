@@ -26,7 +26,7 @@ android {
         buildConfigField(
             "String",
             "FIREBASE_DATABASE_URL",
-            "\"https://share-argo-gps-default-rtdb.asia-southeast1.firebasedatabase.app\""
+            "\"https://argo-gps-default-rtdb.firebaseio.com\""
         )
     }
 
