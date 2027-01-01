@@ -15,6 +15,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -107,6 +110,9 @@ public final class LocationForegroundService extends Service implements Location
             }
         }
 
+        if ("trip".equals(prefs.getString(AppState.RUN_MODE, ""))) {
+            saveTripPoint(prefs, location);
+        }
         prefs.edit()
                 .putLong(AppState.LAST_LAT, Double.doubleToLongBits(location.getLatitude()))
                 .putLong(AppState.LAST_LNG, Double.doubleToLongBits(location.getLongitude()))
@@ -120,6 +126,28 @@ public final class LocationForegroundService extends Service implements Location
         if (now - lastSyncAt >= SYNC_INTERVAL_MS) {
             lastSyncAt = now;
             publish(location, distanceMeters, now);
+        }
+    }
+
+    private void saveTripPoint(android.content.SharedPreferences prefs, Location location) {
+        try {
+            JSONArray points = new JSONArray(prefs.getString(AppState.ROUTE_POINTS, "[]"));
+            JSONArray last = points.optJSONArray(points.length() - 1);
+            if (last != null && last.length() >= 2) {
+                float[] distance = new float[1];
+                Location.distanceBetween(last.getDouble(0), last.getDouble(1),
+                        location.getLatitude(), location.getLongitude(), distance);
+                if (distance[0] < 5) return;
+            }
+            if (points.length() >= 500) {
+                JSONArray reduced = new JSONArray();
+                for (int i = 0; i < points.length(); i += 2) reduced.put(points.opt(i));
+                points = reduced;
+            }
+            points.put(new JSONArray().put(location.getLatitude()).put(location.getLongitude()));
+            prefs.edit().putString(AppState.ROUTE_POINTS, points.toString()).apply();
+        } catch (JSONException e) {
+            saveStatus("Gagal menyimpan titik rute: " + e.getMessage());
         }
     }
 
@@ -201,19 +229,13 @@ public final class LocationForegroundService extends Service implements Location
         Intent openApp = new Intent(this, MainActivity.class);
         PendingIntent openPending = PendingIntent.getActivity(
                 this, 0, openApp, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Intent stopIntent = new Intent(this, LocationForegroundService.class).setAction(ACTION_STOP);
-        PendingIntent stopPending = PendingIntent.getService(
-                this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Action stopAction = new Notification.Action.Builder(
-                android.R.drawable.ic_media_pause, "Selesai", stopPending).build();
         return new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentTitle("Argo GPS aktif")
-                .setContentText(body)
+                .setContentText(body + " • Selesaikan dari aplikasi")
                 .setContentIntent(openPending)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .addAction(stopAction)
                 .build();
     }
 

@@ -61,6 +61,18 @@ final class FirebaseClient {
         request(url, "PUT", doc.toString());
     }
 
+    static JSONObject getPresence(Context context, String code) throws Exception {
+        if (code == null || !code.matches("\\d{6}")) {
+            throw new IOException("Kode Sharelok harus 6 digit");
+        }
+        String token = URLEncoder.encode(getIdToken(context), StandardCharsets.UTF_8.name());
+        String databaseUrl = BuildConfig.FIREBASE_DATABASE_URL.replaceAll("/+$", "");
+        URL url = new URL(databaseUrl + "/shares/" + code + ".json?auth=" + token);
+        String response = request(url, "GET", null);
+        if (response.isEmpty() || "null".equals(response)) return null;
+        return new JSONObject(response);
+    }
+
     private static String getIdToken(Context context) throws Exception {
         if (BuildConfig.FIREBASE_WEB_API_KEY.isEmpty()) {
             throw new IOException("Tambahkan FIREBASE_WEB_API_KEY di local.properties");
@@ -131,26 +143,31 @@ final class FirebaseClient {
 
     private static String request(URL url, String method, String body, String contentType) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        connection.setRequestMethod(method);
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-        connection.setReadTimeout(READ_TIMEOUT_MS);
-        connection.setRequestProperty("Content-Type", contentType);
-        connection.setDoOutput(true);
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        try (OutputStream out = connection.getOutputStream()) {
-            out.write(bytes);
-        }
+        try {
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            connection.setRequestProperty("Content-Type", contentType);
+            if (body != null) {
+                connection.setDoOutput(true);
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                try (OutputStream out = connection.getOutputStream()) {
+                    out.write(bytes);
+                }
+            }
 
-        int status = connection.getResponseCode();
-        InputStream stream = status >= 200 && status < 300
-                ? connection.getInputStream()
-                : connection.getErrorStream();
-        String response = readFully(stream);
-        connection.disconnect();
-        if (status < 200 || status >= 300) {
-            throw new IOException("Firebase HTTP " + status + ": " + response);
+            int status = connection.getResponseCode();
+            InputStream stream = status >= 200 && status < 300
+                    ? connection.getInputStream()
+                    : connection.getErrorStream();
+            String response = readFully(stream);
+            if (status < 200 || status >= 300) {
+                throw new IOException("Firebase HTTP " + status + ": " + response);
+            }
+            return response;
+        } finally {
+            connection.disconnect();
         }
-        return response;
     }
 
     private static String readFully(InputStream stream) throws IOException {
